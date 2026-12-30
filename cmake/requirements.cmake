@@ -114,6 +114,20 @@ function(basalt_check_host_compiler)
                                  "and configure a new build folder with -DCMAKE_C_COMPILER=gcc-13 "
                                  "-DCMAKE_CXX_COMPILER=g++-13 -DCMAKE_CUDA_HOST_COMPILER=g++-13")
     endif()
+    # The link takes libstdc++ from the directory of nvcc's host GCC, so C++ files built by a newer GCC miss symbols
+    # there. nvcc's host can differ from the C++ compiler without being asked to: Fedora's CUDA packages set NVCC_CCBIN.
+    # CMake before 3.31 does not name the host's version, and the check is skipped.
+    set(_host_ver "${CMAKE_CUDA_HOST_COMPILER_VERSION}")
+    if(CMAKE_CUDA_HOST_COMPILER_ID STREQUAL "GNU" AND _host_ver MATCHES "^([0-9]+)")
+      set(_host_major "${CMAKE_MATCH_1}")
+      string(REGEX MATCH "^[0-9]+" _major "${_ver}")
+      if(_major GREATER _host_major)
+        _basalt_requirement_failed("${CMAKE_CXX_COMPILER} is GCC ${_ver}, but nvcc's host compiler is the older GCC "
+                                   "${_host_ver} (from CMAKE_CUDA_HOST_COMPILER, CUDAHOSTCXX or NVCC_CCBIN), and the "
+                                   "two do not link: configure a new build folder with "
+                                   "-DCMAKE_C_COMPILER=gcc-${_host_major} -DCMAKE_CXX_COMPILER=g++-${_host_major}")
+      endif()
+    endif()
   elseif(_id STREQUAL "MSVC")
     if(_ver VERSION_LESS 19.44)
       _basalt_requirement_failed("${CMAKE_CXX_COMPILER} is MSVC ${_ver}, and Basalt needs MSVC 19.44 or newer: update "
